@@ -40,6 +40,37 @@ section{padding:28px 0}
 .btn{appearance:none;border:0;cursor:pointer;font:600 17px Onest,sans-serif;color:var(--ink);background:var(--mint2);padding:14px 20px;border-radius:16px;text-decoration:none;display:inline-block}
 .btn.ghost{background:#fff;border:1.5px solid var(--ink)}
 .opt{margin:0 8px 8px 0;background:var(--mint)}
+.dc{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:#fff;margin-bottom:18px;box-shadow:0 8px 28px rgba(0,0,0,.06);animation:up .5s both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.dh{position:relative;height:200px;background:linear-gradient(135deg,var(--mint),#eefcf1);background-size:cover;background-position:center;display:flex;align-items:flex-end}
+.dh h4{margin:0;padding:48px 18px 16px;width:100%;font:700 24px/1.15 Unbounded,Onest,sans-serif;color:var(--ink)}
+.dh.has h4{color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.65),rgba(0,0,0,0))}
+.db{padding:18px}
+.dm{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.dm span{padding:7px 13px;border-radius:999px;background:var(--mint);font:500 14px Onest,sans-serif}
+.dm span.pr{background:var(--ink);color:#fff}
+.dc p{margin:0 0 12px}
+.hl{margin:0 0 16px;padding:0;list-style:none;display:grid;gap:6px}
+.hl li{padding-left:24px;position:relative}
+.hl li:before{content:"✓";position:absolute;left:0;color:#2e9e5b;font-weight:700}
+.dc h5{margin:16px 0 10px;font:600 13px Onest,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.ht{display:grid;grid-template-columns:96px 1fr;gap:14px;border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
+.hi{width:96px;height:96px;border-radius:12px;background:linear-gradient(135deg,var(--mint),#eefcf1);background-size:cover;background-position:center;display:grid;place-items:center;font-size:30px}
+.ht b{display:block;font-weight:600}
+.st{color:#e0a100;letter-spacing:2px;font-size:14px}
+.ht small{display:block;color:var(--mut);line-height:1.35;margin:2px 0 6px}
+.ht a,.dl a{color:var(--ink);font-weight:600;font-size:14px}
+.dl{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.dl a{padding:12px 16px;border-radius:14px;background:var(--mint);text-decoration:none}
+.dl a.dk{background:var(--ink);color:#fff}
+.im{margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff6dd;font-size:15px}
+.dt{white-space:pre-wrap;font:inherit}
+.ht{cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.ht.sel{border-color:var(--mint2);box-shadow:0 0 0 2px var(--mint2)}
+.hint{font-size:14px;color:var(--mut);margin:-2px 0 10px!important}
+.pk{margin-top:14px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#eefcf1,var(--mint));animation:up .4s both}
+.pk b{display:block;font:600 17px Onest,sans-serif;margin-bottom:4px}
+.pk .ps{font-size:14px;color:#2d3a31;margin-bottom:12px}
 .cnt{display:flex;align-items:center;gap:18px;margin-bottom:16px}
 .cnt button{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-size:26px;line-height:1;cursor:pointer;color:var(--ink)}
 .cnt button:disabled{opacity:.35;cursor:default}
@@ -172,19 +203,100 @@ function text(){return Object.keys(ans).map(function(k){return k+": "+ans[k]}).j
 function linkify(el,t){t.split(/(https?:\/\/\S+)/).forEach(function(p){
   if(/^https?:\/\//.test(p)){var a=document.createElement("a");a.href=p;a.target="_blank";a.rel="noopener";a.textContent=p.indexOf("ostrovok")>-1?"Смотреть отели":"Искать билеты";el.appendChild(a)}
   else el.appendChild(document.createTextNode(p.replace(/(🏨|✈️)\s*(Отель|Билеты):\s*$/,"$1 $2: ")))})}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function bigThumb(u){return u.replace(/\/(\d+)px-/,"/800px-")}
+function wikiHero(q,cb){
+  fetch("https://ru.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(q)).then(function(r){return r.json()})
+  .then(function(j){var u=(j.thumbnail&&j.thumbnail.source)||(j.originalimage&&j.originalimage.source);if(u)cb(bigThumb(u))}).catch(function(){})}
+function wikiSearch(q,lang,title,cb,next){
+  fetch("https://"+lang+".wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(q)+"&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=300&format=json&origin=*")
+  .then(function(r){return r.json()}).then(function(j){
+    var p=j.query&&Object.values(j.query.pages)[0];
+    var words=title.toLowerCase().split(/\s+/).filter(function(w){return w.length>3});
+    var ok=p&&p.thumbnail&&words.some(function(w){return p.title.toLowerCase().indexOf(w)>-1});
+    if(ok)cb(p.thumbnail.source);else if(next)next()}).catch(function(){if(next)next()})}
+function hotelPhoto(name,city,cb){
+  wikiSearch(name+" "+city,"ru",name,cb,function(){wikiSearch(name+" "+city,"en",name,cb)})}
+var ORIG={"Москва":"MOW","Санкт-Петербург":"LED","Минск":"MSQ","Мурманск":"MMK","Махачкала":"MCX","Магнитогорск":"MQF","Минеральные Воды":"MRV","Новосибирск":"OVB","Нижний Новгород":"GOJ","Казань":"KZN","Екатеринбург":"SVX","Самара":"KUF","Уфа":"UFA","Краснодар":"KRR","Сочи":"AER","Ростов-на-Дону":"ROV","Волгоград":"VOG","Воронеж":"VOZ","Пермь":"PEE","Красноярск":"KJA","Омск":"OMS","Челябинск":"CEK","Тюмень":"TJM","Иркутск":"IKT","Хабаровск":"KHV","Владивосток":"VVO","Калининград":"KGD","Астана":"NQZ","Алматы":"ALA","Ташкент":"TAS","Ереван":"EVN","Баку":"GYD","Тбилиси":"TBS","Бишкек":"FRU"};
+function p2(n){return(n<10?"0":"")+n}
+function ddmm(d){return p2(d.getDate())+p2(d.getMonth()+1)}
+function fullDate(d){return p2(d.getDate())+"."+p2(d.getMonth()+1)+"."+d.getFullYear()}
+function tripInfo(){
+  var ages=(ans["Возраст детей"]||"").split(",").map(function(v){return parseInt(v)}).filter(function(v){return!isNaN(v)});
+  var ad=parseInt(ans["Взрослых"])||1,ch=parseInt(ans["Детей"])||0;
+  var inf=ages.filter(function(v){return v<2}).length,kid=ages.filter(function(v){return v>=2&&v<12}).length;
+  ad+=ages.filter(function(v){return v>=12}).length;
+  var code=String(Math.min(ad,9));
+  if(inf)code+=Math.min(kid,9)+""+Math.min(inf,9);else if(kid)code+=Math.min(kid,9);
+  return{from:ans["_a"],to:ans["_b"],adults:parseInt(ans["Взрослых"])||1,total:(parseInt(ans["Взрослых"])||1)+ch,paxCode:code,
+    origin:String(ans["Город вылета"]||"").split(",")[0].trim()}}
+function plural(n){var m=n%100,k=n%10;return n+" "+((m>10&&m<20)?"пассажиров":k===1?"пассажир":(k>1&&k<5)?"пассажира":"пассажиров")}
+function flightLink(iata){var t=tripInfo(),o=ORIG[t.origin];
+  if(!t.from||!t.to||!o||!/^[A-Z]{3}$/.test(iata||""))return"https://www.aviasales.ru";
+  return"https://www.aviasales.ru/search/"+o+ddmm(t.from)+iata+ddmm(t.to)+t.paxCode}
+function hotelLink(q){var t=tripInfo();
+  var u="https://ostrovok.ru/hotel/search/?q="+encodeURIComponent(q);
+  if(t.from&&t.to)u+="&dates="+fullDate(t.from)+"-"+fullDate(t.to)+"&guests="+t.adults;
+  return u}
+function btn(cls,txt,href){var a=el("a",cls,txt);a.href=href;a.target="_blank";a.rel="noopener";return a}
+function showPick(pick,ho,x){
+  var t=tripInfo();pick.hidden=false;pick.innerHTML="";
+  pick.appendChild(el("b",null,ho?"Отлично! Вы выбрали «"+ho.name+"»":"Билеты и отели"));
+  var route=(t.origin||"Ваш город")+" → "+(x.city||x.title||"")+(t.from&&t.to?", "+ru(t.from)+" — "+ru(t.to):"")+", "+plural(t.total);
+  pick.appendChild(el("div","ps",route));
+  var l=el("div","dl");
+  l.appendChild(btn("dk","✈️ Билеты на Авиасейлс",flightLink(x.iata)));
+  l.appendChild(btn(null,ho?"🏨 Забронировать этот отель":"🏨 Отели города",hotelLink(ho?(ho.name+" "+(x.city||"")):(x.city||x.title||""))));
+  pick.appendChild(l);
+  if(ho&&pick.scrollIntoView)pick.scrollIntoView({behavior:"smooth",block:"nearest"})}
+function renderDest(x,idx){
+  var c=el("div","dc");c.style.animationDelay=(idx*0.12)+"s";
+  if(x.text){var b0=el("div","db");var h0=el("h4",null,x.title||"");h0.style.margin="0 0 10px";b0.appendChild(h0);
+    var pre=el("div","dt");linkify(pre,x.text.replace(/^[^\n]*\n/,""));b0.appendChild(pre);c.appendChild(b0);return c}
+  var hero=el("div","dh");hero.appendChild(el("h4",null,x.title||x.city||""));c.appendChild(hero);
+  wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u});
+  var b=el("div","db");
+  var m=el("div","dm");
+  if(x.dates)m.appendChild(el("span",null,"📅 "+x.dates));
+  if(x.nights)m.appendChild(el("span",null,"🌙 "+x.nights+" ноч."));
+  if(x.total_price)m.appendChild(el("span","pr",x.total_price));
+  b.appendChild(m);
+  if(x.why)b.appendChild(el("p",null,x.why));
+  if(x.highlights&&x.highlights.length){var ul=el("ul","hl");x.highlights.forEach(function(t){ul.appendChild(el("li",null,t))});b.appendChild(ul)}
+  var pick=el("div","pk");pick.hidden=true;
+  if(x.hotels&&x.hotels.length){
+    b.appendChild(el("h5",null,"Где остановиться"));
+    b.appendChild(el("p","hint","👆 Нажмите на отель, который понравился, — подберём билеты и бронь на ваши даты"));
+    var rows=[];
+    x.hotels.forEach(function(ho){
+      var r=el("div","ht");var im=el("div","hi","🏨");r.appendChild(im);
+      hotelPhoto(ho.name||"",x.city||"",function(u){var t=new Image();t.onload=function(){im.textContent="";im.style.backgroundImage="url('"+u+"')"};t.src=u});
+      var inf=el("div");inf.appendChild(el("b",null,ho.name||""));
+      var n=parseInt(ho.stars)||0;if(n>0)inf.appendChild(el("span","st","★".repeat(Math.min(n,5))));
+      if(ho.price)inf.appendChild(el("small",null,ho.price));
+      if(ho.note)inf.appendChild(el("small",null,ho.note));
+      r.appendChild(inf);
+      r.onclick=function(){rows.forEach(function(q){q.classList.remove("sel")});r.classList.add("sel");showPick(pick,ho,x)};
+      rows.push(r);b.appendChild(r)});
+    b.appendChild(pick)}
+  else{showPick(pick,null,x);b.appendChild(pick)}
+  if(x.important)b.appendChild(el("div","im","⚠️ "+x.important));
+  c.appendChild(b);return c}
 function done(){
   var s=text();store(s);
   box.innerHTML="<h3>Подбираю варианты…</h3><p class='note'>Это занимает до минуты: сервер может просыпаться.</p>";
   box.classList.remove("sw");
   var body={city:ans["Город вылета"],adults:ans["Взрослых"],children:ans["Детей"],children_ages:ans["Возраст детей"]||"",citizenship:ans["Гражданство"],dates:ans["Даты"],nights:ans["Ночей"],weather:ans["Погода"],budget:ans["Бюджет, ₽"],all_inclusive:ans["Всё включено"]};
   fetch("/suggest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
-  .then(function(r){return r.json()})
+  .then(function(r){return r.text().then(function(t){
+    var d;try{d=JSON.parse(t)}catch(e){
+      throw new Error("Сервер сейчас недоступен или перезапускается (код "+r.status+"). Подождите минуту и нажмите «Попробовать ещё раз».")}
+    return d})})
   .then(function(d){
     if(d.error)throw new Error(d.error);
     box.innerHTML="<h3>Ваши варианты</h3><div id='res'></div><div class='actions'><button class='btn' id='rs'>Заполнить заново</button></div>";
     var res=document.getElementById("res");
-    (d.destinations||[]).forEach(function(x){var c=document.createElement("div");c.className="sample";c.style.marginBottom="12px";
-      var p=document.createElement("pre");p.style.margin="0";linkify(p,x.text);c.appendChild(p);res.appendChild(c)});
+    (d.destinations||[]).forEach(function(x,k){res.appendChild(renderDest(x,k))});
     document.getElementById("rs").onclick=function(){ans={};i=0;draw()};
   })
   .catch(function(e){
@@ -357,7 +469,7 @@ function calendar(c){
     s.textContent=a&&b?ru(a)+" — "+ru(b)+" · "+nights(Math.round((b-a)/864e5)):a?"Вылет "+ru(a)+". Теперь выберите дату возвращения":"Выберите дату вылета";
     w.appendChild(s);
     var nx=document.createElement("button");nx.className="btn";nx.textContent="Дальше";nx.disabled=!(a&&b);
-    nx.onclick=function(){ans["Даты"]=ru(a)+" — "+ru(b);ans["Ночей"]=Math.round((b-a)/864e5);i++;draw()};
+    nx.onclick=function(){ans["_a"]=a;ans["_b"]=b;ans["Даты"]=ru(a)+" — "+ru(b);ans["Ночей"]=Math.round((b-a)/864e5);i++;draw()};
     w.appendChild(nx);
   }
   render();

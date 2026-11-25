@@ -18,6 +18,9 @@ from anthropic import Anthropic
 app = Flask(__name__)
 CORS(app)  # разрешаем сайту (другой домен) обращаться к этому серверу
 
+import json
+from urllib.parse import quote
+
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 ANTHROPIC_BASE_URL = os.environ.get("ANTHROPIC_BASE_URL", "https://clodex.xyz")
 MODEL_NAME = os.environ.get("MODEL_NAME", "claude-fable-5")
@@ -50,20 +53,30 @@ def build_prompt(data, exclude=None, forced_destination=None):
     if forced_destination:
         task_text = (
             f"Дай только один вариант — город {forced_destination}. "
-            "Если для этого гражданства туда сложно/нужна виза, добавь "
-            "короткую строку 'Важно: ...' с пояснением."
+            "Если для этого гражданства туда сложно или нужна виза, "
+            "напиши это в поле important."
         )
     else:
         task_text = "Предложи 3 варианта направления для поездки."
 
     system = (
-        "Ты туристический помощник. Пиши живо и коротко, на русском. "
+        "Ты туристический помощник. Пиши на русском, живо и коротко. "
         "Учитывай гражданство при выборе стран (не предлагай места, "
         "куда сложно попасть с этим паспортом). "
-        "Для каждого варианта обязательно укажи: город и страну, "
-        "даты и число ночей, почему это подходит, название отеля с "
-        "примерной ценой в рублях. Не добавляй ссылки сам — это добавит "
-        "программа отдельно. " + exclude_text + task_text
+        "Ответь СТРОГО одним JSON-объектом, без пояснений до и после, "
+        "без markdown и без символов ** и ---. Формат: "
+        '{"destinations":[{"title":"Город, Страна","city":"Город",'
+        '"iata":"трёхбуквенный IATA-код города прилёта, большими латинскими буквами",'
+        '"wiki":"название статьи русской Википедии про этот город или курорт",'
+        '"dates":"даты поездки","nights":число,'
+        '"total_price":"примерная стоимость поездки на всех в рублях",'
+        '"why":"2-3 коротких предложения, почему это подходит",'
+        '"highlights":["3-4 коротких пункта, что посмотреть или сделать"],'
+        '"hotels":[{"name":"реальное название отеля","stars":число,'
+        '"price":"цена за ночь в рублях","note":"одно короткое предложение"}],'
+        '"important":"виза или другие важные условия, иначе пустая строка"}]}. '
+        "В hotels дай 2 реальных отеля. Не добавляй ссылки. "
+        + exclude_text + task_text
     )
 
     return system, "\n".join(parts)
@@ -83,6 +96,45 @@ def split_destinations(text):
     return [p.strip() for p in parts if p.strip()]
 
 
+def parse_ai_json(text):
+    """Достаёт JSON из ответа ИИ (убирает ``` и лишний текст). Возвращает список или None."""
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    a, b = t.find("{"), t.rfind("}")
+    if a == -1 or b == -1:
+        return None
+    try:
+        data = json.loads(t[a:b + 1])
+    except Exception:
+        return None
+    dests = data.get("destinations")
+    return dests if isinstance(dests, list) and dests else None
+
+
+def clean_md(text):
+    """Убирает markdown-символы из обычного текста."""
+    text = re.sub(r"^\s*[-*_]{3,}\s*$", "", text, flags=re.M)
+    text = re.sub(r"[*#`]+", "", text)
+    text = re.sub(r"^\s*[-•]\s+", "", text, flags=re.M)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def enrich(d):
+    """Добавляет ссылки к одному направлению."""
+    city = str(d.get("city") or str(d.get("title", "")).split(",")[0]).strip()
+    d["city"] = city
+    d["links"] = {
+        "hotels": f"https://ostrovok.ru/hotel/search/?q={quote(city)}",
+        "flights": "https://www.aviasales.ru",
+    }
+    hotels = d.get("hotels") if isinstance(d.get("hotels"), list) else []
+    for h in hotels:
+        if isinstance(h, dict):
+            h["link"] = f"https://ostrovok.ru/hotel/search/?q={quote(str(h.get('name', '')) + ' ' + city)}"
+    d["hotels"] = [h for h in hotels if isinstance(h, dict)]
+    return d
+
+
 @app.route("/suggest", methods=["POST"])
 def suggest():
     data = request.get_json(force=True) or {}
@@ -94,7 +146,7 @@ def suggest():
     try:
         response = client.messages.create(
             model=MODEL_NAME,
-            max_tokens=1500,
+            max_tokens=2400,
             system=system,
             messages=[{"role": "user", "content": user_text}],
             timeout=50,
@@ -103,18 +155,18 @@ def suggest():
     except Exception as e:
         return jsonify({"error": f"Не получилось получить ответ от ИИ: {e}"}), 502
 
-    blocks = split_destinations(ai_text)
+    parsed = parse_ai_json(ai_text)
+    if parsed:
+        results = [enrich(d) for d in parsed if isinstance(d, dict)]
+        return jsonify({"destinations": results})
 
-    # Пытаемся вытащить "Город, Страна" из первой строки каждого блока,
-    # чтобы подставить в ссылки. Если не получится - используем как есть.
+    # запасной вариант: ИИ ответил не JSON-ом — показываем чистый текст
+    blocks = split_destinations(clean_md(ai_text))
     results = []
     for block in blocks:
         first_line = block.split("\n")[0]
         title = re.sub(r"^\d+\.\s*", "", first_line).strip()
-        results.append({
-            "title": title,
-            "text": add_links(block, title),
-        })
+        results.append({"title": title, "text": add_links(block, title)})
 
     return jsonify({"destinations": results})
 
