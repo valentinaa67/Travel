@@ -71,6 +71,15 @@ section{padding:28px 0}
 .pk{margin-top:14px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#eefcf1,var(--mint));animation:up .4s both}
 .pk b{display:block;font:600 17px Onest,sans-serif;margin-bottom:4px}
 .pk .ps{font-size:14px;color:#2d3a31;margin-bottom:12px}
+.dual{position:relative;height:40px;margin:14px 0 6px}
+.dual .tr{position:absolute;left:0;right:0;top:17px;height:6px;border-radius:3px;background:var(--line)}
+.dual .fl{position:absolute;top:17px;height:6px;border-radius:3px;background:var(--mint2)}
+.q .dual input{position:absolute;left:0;top:0;width:100%;height:40px;margin:0;padding:0;border:0;border-radius:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--ink);cursor:pointer}
+.dual input::-moz-range-thumb{pointer-events:auto;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--ink);cursor:pointer}
+.dual input::-webkit-slider-runnable-track{background:none}
+.dual input::-moz-range-track{background:none}
+.tw{font:600 16px Onest,sans-serif;color:#2e9e5b;margin-bottom:12px}
 .cnt{display:flex;align-items:center;gap:18px;margin-bottom:16px}
 .cnt button{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-size:26px;line-height:1;cursor:pointer;color:var(--ink)}
 .cnt button:disabled{opacity:.35;cursor:default}
@@ -193,7 +202,7 @@ var steps=[
  {k:"Возраст детей",q:"Сколько лет детям?",ages:1,skip:function(a){return a["Детей"]==="0"}},
  {k:"Гражданство",q:"Какое у вас гражданство?",o:["Россия","Беларусь","Казахстан"],t:1},
  {k:"Даты",q:"Когда вылетаете и возвращаетесь?",cal:1},
- {k:"Погода",q:"Какая погода нужна?",o:["Тепло","Прохладно","Снег","Не важно"]},
+ {k:"Погода",q:"Какая температура вам нужна?",temp:1},
  {k:"Бюджет, ₽",q:"Какой бюджет в рублях?",range:1,min:30000,step:5000,def:150000},
  {k:"Всё включено",q:"Нужно «всё включено»?",o:["Да","Не важно"]}
 ];
@@ -238,6 +247,13 @@ function hotelLink(q){var t=tripInfo();
   var u="https://ostrovok.ru/hotel/search/?q="+encodeURIComponent(q);
   if(t.from&&t.to)u+="&dates="+fullDate(t.from)+"-"+fullDate(t.to)+"&guests="+t.adults;
   return u}
+function isoDate(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
+function bookingLink(q){var t=tripInfo();
+  var ages=(ans["Возраст детей"]||"").split(",").map(function(v){return parseInt(v)}).filter(function(v){return!isNaN(v)});
+  var u="https://www.booking.com/searchresults.ru.html?ss="+encodeURIComponent(q)+"&no_rooms=1&group_adults="+t.adults+"&group_children="+ages.length;
+  ages.forEach(function(a){u+="&age="+a});
+  if(t.from&&t.to)u+="&checkin="+isoDate(t.from)+"&checkout="+isoDate(t.to);
+  return u}
 function btn(cls,txt,href){var a=el("a",cls,txt);a.href=href;a.target="_blank";a.rel="noopener";return a}
 function showPick(pick,ho,x){
   var t=tripInfo();pick.hidden=false;pick.innerHTML="";
@@ -246,7 +262,9 @@ function showPick(pick,ho,x){
   pick.appendChild(el("div","ps",route));
   var l=el("div","dl");
   l.appendChild(btn("dk","✈️ Билеты на Авиасейлс",flightLink(x.iata)));
-  l.appendChild(btn(null,ho?"🏨 Забронировать этот отель":"🏨 Отели города",hotelLink(ho?(ho.name+" "+(x.city||"")):(x.city||x.title||""))));
+  var hq=ho?(ho.name+" "+(x.city||"")):(x.city||x.title||"");
+  l.appendChild(btn(null,ho?"🏨 Отель на Booking.com":"🏨 Отели города",bookingLink(hq)));
+  l.appendChild(btn(null,"Открыть Островок","https://ostrovok.ru/"));
   pick.appendChild(l);
   if(ho&&pick.scrollIntoView)pick.scrollIntoView({behavior:"smooth",block:"nearest"})}
 function renderDest(x,idx){
@@ -334,6 +352,7 @@ function drawNow(){
   if(s.cnt)counter(c,s);
   if(s.ageRanges)ageRangeButtons(c);
   if(s.range)budgetSlider(c,s);
+  if(s.temp)tempPicker(c,s);
 }
 function counter(c,s){
   var v=s.def;
@@ -375,6 +394,32 @@ function ageRangeButtons(c){
   wrap.appendChild(nextBtn);
   nextBtn.onclick=function(){ans["Возраст детей"]=picked.join(", ");i++;draw()};
 }
+function tempPicker(c,s){
+  var MIN=-20,MAX=40,lo=20,hi=30;
+  function fmt(n){return n>0?"+"+n:n<0?"-"+Math.abs(n):"0"}
+  function word(){var m=(lo+hi)/2;return m>=30?"Жарко":m>=20?"Тепло":m>=10?"Мягко":m>=0?"Прохладно":"Мороз и снег"}
+  var pre=[["Жара +30…+40",30,40],["Тепло +20…+30",20,30],["Мягко +10…+20",10,20],["Прохладно 0…+10",0,10],["Мороз и снег −20…0",-20,0]];
+  var label=el("div","rng-val");var tw=el("div","tw");
+  var chips=el("div","chips");chips.style.marginBottom="14px";
+  var dual=el("div","dual");var tr=el("div","tr"),fl=el("div","fl");
+  var a=document.createElement("input"),b=document.createElement("input");
+  [a,b].forEach(function(x){x.type="range";x.min=MIN;x.max=MAX;x.step=1});
+  a.setAttribute("aria-label","Температура от");b.setAttribute("aria-label","Температура до");
+  dual.appendChild(tr);dual.appendChild(fl);dual.appendChild(a);dual.appendChild(b);
+  function upd(){
+    label.textContent="от "+fmt(lo).replace("-","\u2212")+" до "+fmt(hi).replace("-","\u2212")+" \u00b0C";
+    tw.textContent=word();a.value=lo;b.value=hi;
+    fl.style.left=((lo-MIN)/(MAX-MIN)*100)+"%";fl.style.width=((hi-lo)/(MAX-MIN)*100)+"%"}
+  a.oninput=function(){lo=Math.min(parseInt(a.value),hi);upd()};
+  b.oninput=function(){hi=Math.max(parseInt(b.value),lo);upd()};
+  pre.forEach(function(p){var q=document.createElement("button");q.type="button";q.textContent=p[0];q.onclick=function(){lo=p[1];hi=p[2];upd()};chips.appendChild(q)});
+  var nb=el("button","btn","Дальше");
+  nb.onclick=function(){ans[s.k]="от "+fmt(lo)+" до "+fmt(hi)+" \u00b0C днём ("+word()+")";i++;draw()};
+  var any=el("button","btn opt","Не важно");any.style.marginLeft="8px";
+  any.onclick=function(){ans[s.k]="Не важно";i++;draw()};
+  c.appendChild(chips);c.appendChild(label);c.appendChild(tw);c.appendChild(dual);
+  var note=el("p","note","Средняя дневная температура в месте отдыха");note.style.margin="4px 0 14px";c.appendChild(note);
+  c.appendChild(nb);c.appendChild(any);upd()}
 function budgetMax(){
   var people=(parseInt(ans["Взрослых"])||1)+(parseInt(ans["Детей"])||0);
   if(people<=2)return 500000;

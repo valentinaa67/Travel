@@ -42,7 +42,7 @@ def build_prompt(data, exclude=None, forced_destination=None):
     parts.append(f"Гражданство: {data.get('citizenship', '')}")
     parts.append(f"Даты: {data.get('dates', '')}")
     parts.append(f"Ночей: {data.get('nights', '')}")
-    parts.append(f"Погода: {data.get('weather', '')}")
+    parts.append(f"Желаемая температура воздуха днём в месте отдыха в эти даты: {data.get('weather', '')}")
     parts.append(f"Бюджет, руб: {data.get('budget', '')}")
     parts.append(f"Всё включено: {data.get('all_inclusive', '')}")
 
