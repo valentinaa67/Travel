@@ -262,10 +262,11 @@ function hotelLink(q){var t=tripInfo();
 function isoDate(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
 function bookingLink(q){var t=tripInfo();
   var ages=(ans["Возраст детей"]||"").split(",").map(function(v){return parseInt(v)}).filter(function(v){return!isNaN(v)});
-  var u="https://www.booking.com/searchresults.ru.html?ss="+encodeURIComponent(q)+"&no_rooms=1&group_adults="+t.adults+"&group_children="+ages.length;
+  var u="https://www.booking.com/searchresults.html?ss="+encodeURIComponent(q)+"&lang=ru&selected_currency=RUB&no_rooms=1&group_adults="+t.adults+"&group_children="+ages.length;
   ages.forEach(function(a){u+="&age="+a});
   if(t.from&&t.to)u+="&checkin="+isoDate(t.from)+"&checkout="+isoDate(t.to);
   return u}
+function googleHotels(q){return"https://www.google.com/travel/hotels?hl=ru&q="+encodeURIComponent(q)}
 function btn(cls,txt,href){var a=el("a",cls,txt);a.href=href;a.target="_blank";a.rel="noopener";return a}
 function showPick(pick,ho,x){
   var t=tripInfo();pick.hidden=false;pick.innerHTML="";
@@ -274,8 +275,9 @@ function showPick(pick,ho,x){
   pick.appendChild(el("div","ps",route));
   var l=el("div","dl");
   l.appendChild(btn("dk","✈️ Билеты на Авиасейлс",flightLink(x.iata)));
-  var hq=ho?(ho.name+" "+(x.city||"")):(x.city||x.title||"");
+  var cty=x.city_en||x.city||x.title||"";var hq=ho?(ho.name+" "+cty):cty;
   l.appendChild(btn(null,ho?"🏨 Отель на Booking.com":"🏨 Отели города",bookingLink(hq)));
+  l.appendChild(btn(null,"Отели в Google",googleHotels(hq)));
   l.appendChild(btn(null,"Открыть Островок","https://ostrovok.ru/"));
   pick.appendChild(l);
   if(ho&&pick.scrollIntoView)pick.scrollIntoView({behavior:"smooth",block:"nearest"})}
