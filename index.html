@@ -44,6 +44,7 @@ section{padding:28px 0}
 @keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .dh{position:relative;height:200px;background:linear-gradient(135deg,var(--mint),#eefcf1);background-size:cover;background-position:center;display:flex;align-items:flex-end}
 .dh h4{margin:0;padding:48px 18px 16px;width:100%;font:700 24px/1.15 Unbounded,Onest,sans-serif;color:var(--ink)}
+.dh.ill{height:auto;aspect-ratio:1/1;max-height:440px;align-items:flex-end}
 .dh.has h4{color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.65),rgba(0,0,0,0))}
 .db{padding:18px}
 .dm{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -267,12 +268,27 @@ function showPick(pick,ho,x){
   l.appendChild(btn(null,"Открыть Островок","https://ostrovok.ru/"));
   pick.appendChild(l);
   if(ho&&pick.scrollIntoView)pick.scrollIntoView({behavior:"smooth",block:"nearest"})}
+var ILL=[[/абу-?\s?даби/,"abu_dhabi"],[/дубай|оаэ|эмират|шарджа|рас-эль-хайма|фуджейра/,"dubai"],
+[/шарм|дахаб/,"sharm_el_sheikh"],[/египет|хургад|каир|гиза|макади/,"egypt"],
+[/анталь|турц|кемер|белек|сиде|аланья|бодрум|мармарис|стамбул|фетхие|даламан|кападоки/,"turkey_antalya"],
+[/таиланд|тайланд|пхукет|паттай|самуи|краби|бангкок|чиангмай/,"thailand"],
+[/тбилиси|батуми|гудаури|грузи|кахети/,"georgia_tbilisi"],
+[/сочи|красная поляна|роза хутор|адлер|эсто-садок|горки город/,"sochi_krasnaya_polyana"],
+[/(^|[^а-яё])бали([^а-яё]|$)|убуд|индонези|нуса-дуа|санур/,"bali"],[/мальдив/,"maldives"],
+[/армени|ереван|севан|цахкадзор|джермук/,"armenia"],[/казахстан|алматы|астана|шымбулак|нур-султан|медеу/,"kazakhstan_almaty"],
+[/вьетнам|нячанг|нья чанг|хойан|хой ан|дананг|фукуок|далат|хошимин|муйне/,"vietnam_hoi_an"]];
+var ILL_SET="rich";
+function illFor(x){var t=((x.title||"")+" "+(x.city||"")+" "+(x.wiki||"")).toLowerCase();
+  for(var k=0;k<ILL.length;k++)if(ILL[k][0].test(t)){var n=ILL[k][1],rich=ILL_SET==="rich";
+    return"/img/"+(rich?"rich/":"")+n+(rich&&n==="dubai"?".png":".svg")}return null}
 function renderDest(x,idx){
   var c=el("div","dc");c.style.animationDelay=(idx*0.12)+"s";
   if(x.text){var b0=el("div","db");var h0=el("h4",null,x.title||"");h0.style.margin="0 0 10px";b0.appendChild(h0);
     var pre=el("div","dt");linkify(pre,x.text.replace(/^[^\n]*\n/,""));b0.appendChild(pre);c.appendChild(b0);return c}
   var hero=el("div","dh");hero.appendChild(el("h4",null,x.title||x.city||""));c.appendChild(hero);
-  wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u});
+  var ill=illFor(x);
+  if(ill){var im0=new Image();im0.onload=function(){hero.style.backgroundImage="url('"+ill+"')";hero.classList.add("has","ill")};im0.onerror=function(){wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u})};im0.src=ill}
+  else wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u});
   var b=el("div","db");
   var m=el("div","dm");
   if(x.dates)m.appendChild(el("span",null,"📅 "+x.dates));
