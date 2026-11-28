@@ -44,7 +44,10 @@ section{padding:28px 0}
 @keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .dh{position:relative;height:200px;background:linear-gradient(135deg,var(--mint),#eefcf1);background-size:cover;background-position:center;display:flex;align-items:flex-end}
 .dh h4{margin:0;padding:48px 18px 16px;width:100%;font:700 24px/1.15 Unbounded,Onest,sans-serif;color:var(--ink)}
-.dh.ill{height:auto;aspect-ratio:1/1;max-height:440px;align-items:flex-end}
+.dh.ill{height:min(80vw,420px);overflow:hidden;background:#cfe9dc}
+.dh.ill::before{content:"";position:absolute;inset:-30px;background:var(--img) center/cover no-repeat;filter:blur(22px) saturate(1.15) brightness(.95)}
+.dh.ill::after{content:"";position:absolute;inset:0;background:var(--img) center/contain no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.dh.ill h4{position:relative;z-index:2}
 .dh.has h4{color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.65),rgba(0,0,0,0))}
 .db{padding:18px}
 .dm{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -213,6 +216,14 @@ function text(){return Object.keys(ans).map(function(k){return k+": "+ans[k]}).j
 function linkify(el,t){t.split(/(https?:\/\/\S+)/).forEach(function(p){
   if(/^https?:\/\//.test(p)){var a=document.createElement("a");a.href=p;a.target="_blank";a.rel="noopener";a.textContent=p.indexOf("ostrovok")>-1?"Смотреть отели":"Искать билеты";el.appendChild(a)}
   else el.appendChild(document.createTextNode(p.replace(/(🏨|✈️)\s*(Отель|Билеты):\s*$/,"$1 $2: ")))})}
+function money(v,night){
+  var s=String(v==null?"":v).trim();if(!s)return s;
+  var cur=/₽|руб|р\.|\$|€|usd|eur|aed|\bтг\b/i.test(s);
+  var pure=/^[≈~]?\s*[\d\s.,]+$/.test(s);
+  s=s.replace(pure?/\d{4,}/g:/\d{5,}/g,function(d){return d.replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")});
+  if(!cur&&/^[≈~]?\s*[\d\u00a0\s.,]+$/.test(s))s=(/^[≈~]/.test(s)?"":"≈ ")+s+"\u00a0₽";
+  if(night&&!/ноч/i.test(s))s+=" за ночь";
+  return s}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function bigThumb(u){return u.replace(/\/(\d+)px-/,"/800px-")}
 function wikiHero(q,cb){
@@ -286,13 +297,13 @@ function renderDest(x,idx){
     var pre=el("div","dt");linkify(pre,x.text.replace(/^[^\n]*\n/,""));b0.appendChild(pre);c.appendChild(b0);return c}
   var hero=el("div","dh");hero.appendChild(el("h4",null,x.title||x.city||""));c.appendChild(hero);
   var ill=illFor(x);
-  if(ill){var im0=new Image();im0.onload=function(){hero.style.backgroundImage="url('"+ill+"')";hero.classList.add("has","ill")};im0.onerror=function(){wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u})};im0.src=ill}
+  if(ill){var im0=new Image();im0.onload=function(){hero.style.setProperty("--img","url('"+ill+"')");hero.classList.add("has","ill")};im0.onerror=function(){wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u})};im0.src=ill}
   else wikiHero(x.wiki||x.city||x.title,function(u){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('"+u+"')";hero.classList.add("has")};im.src=u});
   var b=el("div","db");
   var m=el("div","dm");
   if(x.dates)m.appendChild(el("span",null,"📅 "+x.dates));
   if(x.nights)m.appendChild(el("span",null,"🌙 "+x.nights+" ноч."));
-  if(x.total_price)m.appendChild(el("span","pr",x.total_price));
+  if(x.total_price)m.appendChild(el("span","pr",money(x.total_price)));
   b.appendChild(m);
   if(x.why)b.appendChild(el("p",null,x.why));
   if(x.highlights&&x.highlights.length){var ul=el("ul","hl");x.highlights.forEach(function(t){ul.appendChild(el("li",null,t))});b.appendChild(ul)}
@@ -306,7 +317,7 @@ function renderDest(x,idx){
       hotelPhoto(ho.name||"",x.city||"",function(u){var t=new Image();t.onload=function(){im.textContent="";im.style.backgroundImage="url('"+u+"')"};t.src=u});
       var inf=el("div");inf.appendChild(el("b",null,ho.name||""));
       var n=parseInt(ho.stars)||0;if(n>0)inf.appendChild(el("span","st","★".repeat(Math.min(n,5))));
-      if(ho.price)inf.appendChild(el("small",null,ho.price));
+      if(ho.price)inf.appendChild(el("small",null,money(ho.price,true)));
       if(ho.note)inf.appendChild(el("small",null,ho.note));
       r.appendChild(inf);
       r.onclick=function(){rows.forEach(function(q){q.classList.remove("sel")});r.classList.add("sel");showPick(pick,ho,x)};
